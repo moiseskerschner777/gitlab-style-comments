@@ -45,7 +45,11 @@ object PreviewCommentPopup {
             .createComponentPopupBuilder(root, parts.textArea)
             .setRequestFocus(true)
             .setShowBorder(false)
-            .setCancelOnClickOutside(true)
+            .setCancelOnClickOutside(false)
+            .setCancelOnWindowDeactivation(false)
+            .setCancelOnOtherWindowOpen(false)
+            .setCancelKeyEnabled(false)
+            .setMovable(true)
             .createPopup()
         popupRef = popup
         current = popup
