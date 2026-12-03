@@ -30,23 +30,24 @@ object PreviewCommentPopup {
     fun isShowing(): Boolean = current?.isVisible == true
 
     fun show(project: Project, anchor: JComponent, point: Point?, onSubmit: (String) -> Unit) {
-        lateinit var popup: JBPopup
-        val parts = InlineCommentWidget.buildCard("", "Add Comment", onSubmit, null) { popup.cancel() }
+        var popupRef: JBPopup? = null
+        val parts = InlineCommentWidget.buildCard("", "Add Comment", onSubmit, null) { popupRef?.cancel() }
 
         val root = JPanel(BorderLayout())
         root.isOpaque = false
         root.add(parts.card, BorderLayout.CENTER)
 
         if (CommentBatch.count() > 0) {
-            root.add(buildStackSection(project, { popup.cancel() }) { popup.pack(true, true) }, BorderLayout.SOUTH)
+            root.add(buildStackSection(project, { popupRef?.cancel() }) { popupRef?.pack(true, true) }, BorderLayout.SOUTH)
         }
 
-        popup = JBPopupFactory.getInstance()
+        val popup = JBPopupFactory.getInstance()
             .createComponentPopupBuilder(root, parts.textArea)
             .setRequestFocus(true)
             .setShowBorder(false)
             .setCancelOnClickOutside(true)
             .createPopup()
+        popupRef = popup
         current = popup
 
         if (point != null) {
@@ -54,6 +55,7 @@ object PreviewCommentPopup {
         } else {
             popup.showInCenterOf(anchor)
         }
+        PreviewSelection.restoreScroll()
     }
 
     private fun buildStackSection(project: Project, close: () -> Unit, repack: () -> Unit): JPanel {

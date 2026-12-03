@@ -13,7 +13,6 @@ object ClaudeTerminalSender {
     private const val TERMINAL_PLUGIN_ID = "org.jetbrains.plugins.terminal"
     private const val TERMINAL_TOOL_WINDOW_ID = "Terminal"
     private const val TAG = "ClaudeTerminalSender"
-    private const val CLAUDE_CODE_TITLE_GLYPHS = "✳✶✻✽✢·⠂⠐"
 
     /** Terminal tabs whose title contains this text (case-insensitive) are treated as a Claude Code session. */
     const val DEFAULT_TAB_NAME = "claude"
@@ -22,7 +21,9 @@ object ClaudeTerminalSender {
         if (!isTerminalPluginInstalled()) return false
         val sendToTab = findSender(project, terminalTabName, submit)
         if (sendToTab == null) {
-            PluginLog.warn(TAG, "no terminal tab matching \"$terminalTabName\" found")
+            val titles = ToolWindowManager.getInstance(project).getToolWindow(TERMINAL_TOOL_WINDOW_ID)
+                ?.contentManager?.contents?.map { "\"${it.displayName}\"" }
+            PluginLog.warn(TAG, "no terminal tab matching \"$terminalTabName\" found; tabs seen: $titles")
             notifyTabNotFound(project, terminalTabName)
             return false
         }
@@ -53,7 +54,8 @@ object ClaudeTerminalSender {
     /** Claude Code renames its tab to the current task, prefixed by a status glyph, once a session starts. */
     private fun startsWithClaudeCodeGlyph(tabTitle: String): Boolean {
         val first = tabTitle.trimStart().firstOrNull() ?: return false
-        return first in CLAUDE_CODE_TITLE_GLYPHS
+        // The glyph animates through many symbols (✳ ✶ ✻ ◐ ⠂ ...), so accept any leading symbol.
+        return !first.isLetterOrDigit() && first !in "$#>~/[(\"'."
     }
 
     private fun notifyTabNotFound(project: Project, terminalTabName: String) {

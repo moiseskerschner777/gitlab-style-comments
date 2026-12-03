@@ -15,6 +15,25 @@ object PreviewSelection {
     fun findSplitEditor(project: Project): TextEditorWithPreview? =
         FileEditorManager.getInstance(project).selectedEditor as? TextEditorWithPreview
 
+    @Volatile
+    private var savedScrollY: Double? = null
+
+    // The markdown preview can scroll after the comment popup takes focus, leaving the popup
+    // detached from the selection. Put the preview back where it was when the key was pressed.
+    fun restoreScroll() {
+        val y = savedScrollY ?: return
+        val browser = JBCefBrowserBase.getFocusedBrowser() ?: return
+        for (delay in longArrayOf(0, 150, 400, 900)) {
+            java.util.Timer(true).schedule(object : java.util.TimerTask() {
+                override fun run() {
+                    val js = "(function(){var d=window.scrollY-($y);if(Math.abs(d)>1){window.scrollTo(window.scrollX,$y);}})();"
+                    browser.cefBrowser.executeJavaScript(js, browser.cefBrowser.url, 0)
+                }
+            }, delay)
+        }
+        PluginLog.info(TAG, "restoring preview scrollY=$y")
+    }
+
     fun hasFocusedPreview(): Boolean = JBCefBrowserBase.getFocusedBrowser() != null
 
     fun readSelectedText(onResult: (String?, java.awt.Point?) -> Unit) {
@@ -35,7 +54,8 @@ object PreviewSelection {
                         onResult(text, null)
                     } else {
                         val coords = text.substring(0, sep).split(",")
-                        val point = if (coords.size == 2) {
+                        savedScrollY = coords.getOrNull(2)?.toDoubleOrNull()
+                        val point = if (coords.size >= 2) {
                             val x = coords[0].toDoubleOrNull()
                             val y = coords[1].toDoubleOrNull()
                             if (x != null && y != null) java.awt.Point(x.toInt(), y.toInt()) else null
@@ -49,7 +69,7 @@ object PreviewSelection {
             null
         }
         val js = "(function(){var s=window.getSelection();var t=s?s.toString():'';var p='';" +
-            "if(s&&s.rangeCount>0){var b=s.getRangeAt(0).getBoundingClientRect();p=b.left+','+b.bottom;}" +
+            "if(s&&s.rangeCount>0){var b=s.getRangeAt(0).getBoundingClientRect();p=b.left+','+b.bottom+','+window.scrollY;}" +
             "var payload=p+'\\u0001'+t;" +
             query.inject("payload") + "})();"
         browser.cefBrowser.executeJavaScript(js, browser.cefBrowser.url, 0)
